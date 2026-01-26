@@ -5,15 +5,25 @@ jobs:
   download_job:
     runs-on: ubuntu-latest
     steps:
+      - name: Maximize Build Space (核心：清理磁盘空间)
+        run: |
+          echo "正在清理无用文件，腾出空间..."
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          # 清理完后硬盘空余会增加到 40GB 左右，足够装下镜像+打包文件
+
       - name: Pull and Save Image
         run: |
-          echo "正在从 Docker Hub 拉取 8GB 镜像..."
+          echo "开始拉取完整镜像..."
           docker pull rocm/pytorch:latest
-          echo "正在打包镜像为 tar 文件..."
+          echo "正在打包为离线 tar 文件..."
           docker save rocm/pytorch:latest -o rocm_pytorch.tar
           
-      - name: Upload to Gofile (适合大文件)
+      - name: Upload to Transfer.sh (生成下载链接)
         run: |
-          # Gofile 是目前少数支持 8GB+ 且下载较快的匿名空间
-          echo "正在上传到 Gofile，请稍等..."
-          curl -F "file=@rocm_pytorch.tar" https://store1.gofile.io/uploadFile
+          echo "正在上传，请耐心等待..."
+          # transfer.sh 对这种超大文件非常友好
+          curl --upload-file ./rocm_pytorch.tar https://transfer.sh/rocm_pytorch.tar
