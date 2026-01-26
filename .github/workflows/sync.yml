@@ -1,29 +1,25 @@
-name: Get Download Link for Xunlei
+name: Final Sync for Xunlei
 on: workflow_dispatch
 
 jobs:
   download_job:
     runs-on: ubuntu-latest
     steps:
-      - name: Maximize Build Space (核心：清理磁盘空间)
+      - name: Maximize Build Space (腾出 40GB+ 空间)
         run: |
-          echo "正在清理无用文件，腾出空间..."
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
-          # 清理完后硬盘空余会增加到 40GB 左右，足够装下镜像+打包文件
-
-      - name: Pull and Save Image
-        run: |
-          echo "开始拉取完整镜像..."
-          docker pull rocm/pytorch:latest
-          echo "正在打包为离线 tar 文件..."
-          docker save rocm/pytorch:latest -o rocm_pytorch.tar
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
           
-      - name: Upload to Transfer.sh (生成下载链接)
+      - name: Pull and Save with Compression (拉取并压缩打包)
         run: |
-          echo "正在上传，请耐心等待..."
-          # transfer.sh 对这种超大文件非常友好
-          curl --upload-file ./rocm_pytorch.tar https://transfer.sh/rocm_pytorch.tar
+          echo "正在从 Docker Hub 搬运..."
+          docker pull rocm/pytorch:latest
+          echo "正在打包并使用 Gzip 压缩（这步能大幅减小文件体积，方便迅雷下载）..."
+          # 使用 gzip 压缩，减少上传下载时间
+          docker save rocm/pytorch:latest | gzip > rocm_pytorch.tar.gz
+          
+      - name: Upload to Gofile (获取迅雷直连链接)
+        run: |
+          echo "正在上传到 Gofile，请稍等..."
+          # 获取最优服务器节点并上传
+          server=$(curl -s https://api.gofile.io/servers | jq -r '.data.servers[0].name')
+          curl -F "file=@rocm_pytorch.tar.gz" "https://${server}.gofile.io/uploadFile"
